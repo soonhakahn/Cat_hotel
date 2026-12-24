@@ -1,0 +1,14 @@
+# 다래 사진은 개인 사진이므로 이 공개 저장소에 올리지 않습니다.
+# 사진이 들어간 페이지(HTML에 내장됨)도 같습니다.
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.HEIC
+*.JPG
+*.JPEG
+*.PNG
+darae-hotel.html
+.DS_Store
+node_modules/
