@@ -12,3 +12,6 @@
 darae-hotel.html
 .DS_Store
 node_modules/
+game/photos/
+darae-game-photo.html
+!game/icon-*.png
