@@ -18,7 +18,7 @@ h1,h2,.num{font-family:Gasoek,NotoKR,sans-serif;font-weight:400;font-synthesis:n
 #title h1 small{display:block;font-size:.3em;line-height:1.1;color:#fff;letter-spacing:0}
 #tcat{position:relative;flex:1;min-height:0;margin-top:-7vh;z-index:-1}
 #title .cat{position:absolute;left:50%;bottom:0}
-#title img.cat{width:max(104%,calc(130vh - 440px));max-width:none;transform:translateX(-45%)}
+#title img.cat{width:max(116%,calc(130vh - 440px));max-width:none;transform:translateX(-45%)}
 #title .drawn{width:112%;transform:translateX(-46%);bottom:-6px}
 #title .menu{padding:18px 16px calc(18px + env(safe-area-inset-bottom));display:grid;gap:12px;background:var(--ink);color:#fff}
 #title .menu p{font-size:15px;text-align:center}
