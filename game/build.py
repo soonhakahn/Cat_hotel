@@ -17,6 +17,6 @@ ph = {p.stem: f"data:image/webp;base64,{b64(p)}" for p in sorted((G / "photos").
 if photos and not ph: sys.exit("game/photos/ 안에 사진이 없습니다.")
 pwa = "" if photos else '<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.svg"><link rel="apple-touch-icon" href="icon-180.png">'
 out = (S / "index.html").read_text("utf8")
-for k, v in {"<!--PWA-->": pwa, "/*FONTS*/": fonts, "/*CSS*/": (S / "style.css").read_text("utf8"), "/*PHOTO*/": f"window.PHOTO={json.dumps(ph)};", "/*ENGINE*/": engine, "/*ART*/": (S / "art.js").read_text("utf8"), "/*UI*/": (S / "ui.js").read_text("utf8")}.items(): out = out.replace(k, v)
+for k, v in {"<!--PWA-->": pwa, "/*FONTS*/": fonts, "/*CSS*/": (S / "style.css").read_text("utf8"), "/*PHOTO*/": f"window.PHOTO={json.dumps(ph)};", "/*ENGINE*/": engine, "/*PURR*/": (S / "purr.js").read_text("utf8"), "/*ART*/": (S / "art.js").read_text("utf8"), "/*UI*/": (S / "ui.js").read_text("utf8")}.items(): out = out.replace(k, v)
 if not photos: out = out.replace("</body>", "<script>if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})</script>\n</body>")
 f = G / ("darae-game-photo.html" if photos else "index.html"); f.write_text(out, "utf8"); print(f, len(out) // 1024, "KB")

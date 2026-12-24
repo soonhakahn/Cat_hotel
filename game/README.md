@@ -11,6 +11,7 @@
 | 파일 | 내용 |
 | --- | --- |
 | `src/engine.js` | 규칙, 가격, 난이도 |
+| `src/purr.js` | 다래 코골이 소리 |
 | `src/art.js` | 고양이, 방, 아이콘 그림 |
 | `src/ui.js`, `src/style.css`, `src/index.html` | 화면과 입력 |
 | `tools/balance.js` | 봇이 14일씩 60번 해 보는 난이도 확인 |

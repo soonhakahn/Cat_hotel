@@ -14,18 +14,14 @@ let ac, out, sound = false, purrGain, silent, beat = 0, nextBeat = 0;
 function playback(on) {
   try { if (navigator.audioSession) { navigator.audioSession.type = on ? 'playback' : 'auto'; return; } } catch {}
   if (!/iP(hone|ad|od)/.test(navigator.userAgent)) return;
-  if (!silent) { const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) v.setUint8(44 + i, 128); silent = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...new Uint8Array(v.buffer)))); silent.loop = true; }
+  if (!silent) { silent = new Audio(wavUrl(new Float32Array(8000), 8000)); silent.loop = true; }
   on ? silent.play().catch(() => {}) : silent.pause();
 }
 function audio() {
   ac = new (window.AudioContext || webkitAudioContext)();
   out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; out.connect(ac.destination);
-  const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let l = 0;
-  // 25Hz로 떨리는 잡음. 숨 쉬듯 1.5초마다 커졌다 작아집니다.
-  for (let i = 0; i < n; i++) { const s = i / ac.sampleRate, r = Math.random() * 2 - 1; l = (l + 0.04 * r) / 1.02; d[i] = (l * 2.2 + r * 0.5) * Math.pow(0.5 + 0.5 * Math.sin(s * 157.08), 2) * (0.65 + 0.35 * Math.sin(s * 4.18879)); }
-  const s = ac.createBufferSource(); s.buffer = b; s.loop = true; purrGain = ac.createGain(); purrGain.gain.value = 0;
-  // 낮은 울림에 휴대폰 스피커가 낼 수 있는 중간 음을 더합니다.
-  for (const [type, fr, v] of [['lowpass', 300, 0.8], ['bandpass', 750, 1.5]]) { const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = type; f.frequency.value = fr; g.gain.value = v; s.connect(f).connect(g).connect(purrGain); }
+  const d = purrSamples(ac.sampleRate), b = ac.createBuffer(1, d.length, ac.sampleRate); b.getChannelData(0).set(d);
+  const s = ac.createBufferSource(); s.buffer = b; s.loop = true; purrGain = ac.createGain(); purrGain.gain.value = 0; s.connect(purrGain);
   purrGain.connect(out); s.start();
 }
 function tone(fr, at = 0, len = 0.14, vol = 0.32, type = 'triangle') {
@@ -39,7 +35,7 @@ setInterval(() => {
   if (!sound || !ac || ac.state !== 'running' || document.hidden) return;
   if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.05;
   while (nextBeat < ac.currentTime + 0.35) {
-    const bar = (beat >> 3) % 4, i = beat % 8, at = nextBeat - ac.currentTime, soft = day && day.purrOn > 0 ? 0.4 : 1;
+    const bar = (beat >> 3) % 4, i = beat % 8, at = nextBeat - ac.currentTime, soft = day && !day.over && day.purrOn > 0 ? 0.15 : 1;
     if (SONG[bar][i]) tone([SONG[bar][i]], at, 0.42, 0.12 * soft);
     if (i % 4 === 0) tone([BASS[bar]], at, 0.7, 0.15 * soft, 'sine');
     beat++; nextBeat += 0.27;
@@ -118,7 +114,7 @@ function render() {
   $('hbar').style.transform = `scaleX(${Math.max(0, 1 - day.t / day.open)})`; put($('htxt'), 'ht', day.t < day.open, e => { e.textContent = day.t < day.open ? '영업 중' : '마감 중'; });
   const cd = Math.ceil(day.purrCd); $('app').classList.toggle('purring', day.purrOn > 0);
   put($('ptip'), 'p', cd, e => { e.innerHTML = cd ? `다래 쉬는 중<small>${cd}초 뒤에 다시</small>` : '다래를 쓰다듬기<small>골골송으로 모두 진정</small>'; $('purr').setAttribute('aria-label', cd ? `다래, ${cd}초 뒤에 다시 쓰다듬을 수 있음` : '다래 쓰다듬기, 손님들의 기다림을 달래 줍니다'); });
-  if (purrGain) purrGain.gain.setTargetAtTime(day.purrOn > 0 ? 1.1 : 0, ac.currentTime, 0.2);
+  if (purrGain) purrGain.gain.setTargetAtTime(day.purrOn > 0 ? 0.95 : 0.2, ac.currentTime, 0.2);
   const msg = ['', '로비에 온 손님을 눌러 고르세요.', '노란 테두리 방을 눌러 들이세요. 손님 옆 표식과 같은 층이면 숙박료가 40% 늘어요.', '손님이 부탁하면 말풍선이 떠요. 그 방을 누르면 집사가 갑니다.', '부탁을 다 들어주면 숙박료를 내고 나가요. 빗자루가 뜬 방을 눌러 청소하세요.'][coach];
   $('coach').hidden = !msg; put($('coach'), 'co', msg, e => { e.textContent = msg; if (msg) say(msg); });
 }
@@ -154,6 +150,7 @@ const ALBUM = [ // need: 모아야 하는 별
   { k: 'cattower', need: 18, name: '캣타워 꼭대기', scene: 'nordic' }, { k: 'deck', need: 25, name: '선베드 차지하기', scene: 'pop' },
 ];
 function closing() {
+  purrGain?.gain.setTargetAtTime(0, ac.currentTime, 0.2);
   const r = settle(save, day), g = goalsFor(day.day), done = !save.done && HOTELS.every(h => save.floors[h.id]); store();
   const fresh = ALBUM.filter(a => a.need > r.before && a.need <= r.after); if (r.stars) sfx.win();
   sheet = () => shop(`<div class="top"><h2>${day.day}일째 정산</h2><div class="stars" role="img" aria-label="별 ${r.stars}개">${[1, 2, 3].map(i => star(i <= r.stars)).join('')}</div><div class="big num">${day.coins}<small>코인을 벌었어요</small></div><p>${r.stars === 3 ? '오늘 목표를 모두 채웠습니다.' : `다음 별까지 ${g[r.stars] - day.coins}코인 남았습니다.`}</p></div><div class="facts"><div><b>${day.stat.stayed}</b><span>묵고 간 손님</span></div><div><b>${day.stat.fav}</b><span>취향 저격</span></div><div><b>${day.stat.left}</b><span>떠난 손님</span></div></div>${fresh.length ? `<button class="btn" data-a="album" type="button">새 사진이 생겼어요: ${fresh[0].name}</button>` : ''}`);
@@ -191,7 +188,7 @@ $('app').addEventListener('click', ev => {
   if (a === 'pause') return pause();
   if (a === 'resume') { unmodal(); paused = false; if (sound) ac.resume(); return; }
   if (a === 'still') { still = !still; motion(); b.textContent = still ? '움직임 켜기' : '움직임 줄이기'; return; }
-  if (a === 'quit') { unmodal(); day.over = true; if (sound) ac.resume(); return title(); }
+  if (a === 'quit') { unmodal(); day.over = true; purrGain?.gain.setTargetAtTime(0, ac.currentTime, 0.2); if (sound) ac.resume(); return title(); }
   if (a === 'next') return startDay();
   if (a === 'album') return album($('title').hidden ? 'back' : 'home');
   if (a === 'back') return sheet();
