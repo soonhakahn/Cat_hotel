@@ -9,24 +9,47 @@ let save = null, day = null, sel = null, paused = false, last = 0, coach = 0, st
 const say = t => { $('live').textContent = t; };
 
 /* 소리: 켜기 전에는 만들지도 않습니다 */
-let ac, sound = false, purrGain;
+let ac, out, sound = false, purrGain, silent, beat = 0, nextBeat = 0;
+// 아이폰 무음 스위치가 켜져 있어도 들리게 합니다. 구형 iOS는 소리 없는 오디오를 함께 틀어야 합니다.
+function playback(on) {
+  try { if (navigator.audioSession) { navigator.audioSession.type = on ? 'playback' : 'auto'; return; } } catch {}
+  if (!/iP(hone|ad|od)/.test(navigator.userAgent)) return;
+  if (!silent) { const n = 8000, v = new DataView(new ArrayBuffer(44 + n)), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0))); w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true); for (let i = 0; i < n; i++) v.setUint8(44 + i, 128); silent = new Audio('data:audio/wav;base64,' + btoa(String.fromCharCode(...new Uint8Array(v.buffer)))); silent.loop = true; }
+  on ? silent.play().catch(() => {}) : silent.pause();
+}
 function audio() {
   ac = new (window.AudioContext || webkitAudioContext)();
+  out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 6; out.connect(ac.destination);
   const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); let l = 0;
-  for (let i = 0; i < n; i++) { l = (l + 0.04 * (Math.random() * 2 - 1)) / 1.02; d[i] = l * 3 * (0.55 + 0.45 * Math.sin(i / ac.sampleRate * 157)); }
-  const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const f = ac.createBiquadFilter(); f.frequency.value = 280;
-  purrGain = ac.createGain(); purrGain.gain.value = 0; s.connect(f).connect(purrGain).connect(ac.destination); s.start();
+  // 25Hz로 떨리는 잡음. 숨 쉬듯 1.5초마다 커졌다 작아집니다.
+  for (let i = 0; i < n; i++) { const s = i / ac.sampleRate, r = Math.random() * 2 - 1; l = (l + 0.04 * r) / 1.02; d[i] = (l * 2.2 + r * 0.5) * Math.pow(0.5 + 0.5 * Math.sin(s * 157.08), 2) * (0.65 + 0.35 * Math.sin(s * 4.18879)); }
+  const s = ac.createBufferSource(); s.buffer = b; s.loop = true; purrGain = ac.createGain(); purrGain.gain.value = 0;
+  // 낮은 울림에 휴대폰 스피커가 낼 수 있는 중간 음을 더합니다.
+  for (const [type, fr, v] of [['lowpass', 300, 0.8], ['bandpass', 750, 1.5]]) { const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = type; f.frequency.value = fr; g.gain.value = v; s.connect(f).connect(g).connect(purrGain); }
+  purrGain.connect(out); s.start();
 }
-function tone(fr, at = 0, len = 0.12, vol = 0.12, type = 'triangle') {
+function tone(fr, at = 0, len = 0.14, vol = 0.32, type = 'triangle') {
   if (!sound || !ac) return; const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + at;
   o.type = type; o.frequency.setValueAtTime(fr[0], t); o.frequency.exponentialRampToValueAtTime(fr[1] || fr[0], t + len);
-  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.02);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len); o.connect(g).connect(out); o.start(t); o.stop(t + len + 0.02);
 }
+// 배경음: 느긋한 8마디 반복
+const SONG = [[523, 0, 784, 659, 0, 784, 880, 0], [440, 0, 659, 523, 0, 659, 784, 0], [349, 0, 523, 440, 0, 523, 659, 587], [392, 0, 587, 494, 0, 587, 784, 0]], BASS = [262, 220, 175, 196];
+setInterval(() => {
+  if (!sound || !ac || ac.state !== 'running' || document.hidden) return;
+  if (nextBeat < ac.currentTime) nextBeat = ac.currentTime + 0.05;
+  while (nextBeat < ac.currentTime + 0.35) {
+    const bar = (beat >> 3) % 4, i = beat % 8, at = nextBeat - ac.currentTime, soft = day && day.purrOn > 0 ? 0.4 : 1;
+    if (SONG[bar][i]) tone([SONG[bar][i]], at, 0.42, 0.12 * soft);
+    if (i % 4 === 0) tone([BASS[bar]], at, 0.7, 0.15 * soft, 'sine');
+    beat++; nextBeat += 0.27;
+  }
+}, 120);
 const sfx = {
-  arrive: () => { tone([620, 880], 0, 0.14, 0.09); tone([880, 520], 0.14, 0.2, 0.09); }, checkin: () => tone([440, 660]), served: n => tone([520 + 60 * Math.min(n, 6), 780 + 60 * Math.min(n, 6)]),
-  pay: () => { tone([880]); tone([1175], 0.08); }, sad: () => tone([330, 220], 0, 0.25), tap: () => tone([500], 0, 0.05, 0.06), win: () => [523, 659, 784, 1047].forEach((f, i) => tone([f], i * 0.12, 0.22)),
+  arrive: () => { tone([620, 880], 0, 0.14, 0.28); tone([880, 520], 0.14, 0.22, 0.28); }, checkin: () => tone([440, 660]), served: n => tone([520 + 60 * Math.min(n, 6), 780 + 60 * Math.min(n, 6)]),
+  pay: () => { tone([880]); tone([1175], 0.08); }, sad: () => tone([330, 220], 0, 0.25), tap: () => tone([500], 0, 0.07, 0.22), win: () => [523, 659, 784, 1047].forEach((f, i) => tone([f], i * 0.12, 0.22)),
 };
-const setSound = v => { sound = v; if (v && !ac) audio(); if (ac) v ? ac.resume() : ac.suspend(); document.querySelectorAll('.snd').forEach(b => { b.classList.toggle('on', v); if (b.classList.contains('ic')) b.setAttribute('aria-label', v ? '소리 끄기' : '소리 켜기'); else b.textContent = v ? '소리 끄기' : '소리 켜기'; }); };
+const setSound = v => { sound = v; playback(v); if (v && !ac) audio(); if (v) { ac.resume(); nextBeat = 0; sfx.win(); } else ac?.suspend(); $('sline').hidden = !v; document.querySelectorAll('.snd').forEach(b => { b.classList.toggle('on', v); if (b.classList.contains('ic')) b.setAttribute('aria-label', v ? '소리 끄기' : '소리 켜기'); else b.textContent = v ? '소리 끄기' : '소리 켜기'; }); };
 
 /* 화면 만들기 */
 const FEAT = ['title', 'game', 'sheet'];
@@ -95,7 +118,7 @@ function render() {
   $('hbar').style.transform = `scaleX(${Math.max(0, 1 - day.t / day.open)})`; put($('htxt'), 'ht', day.t < day.open, e => { e.textContent = day.t < day.open ? '영업 중' : '마감 중'; });
   const cd = Math.ceil(day.purrCd); $('app').classList.toggle('purring', day.purrOn > 0);
   put($('ptip'), 'p', cd, e => { e.innerHTML = cd ? `다래 쉬는 중<small>${cd}초 뒤에 다시</small>` : '다래를 쓰다듬기<small>골골송으로 모두 진정</small>'; $('purr').setAttribute('aria-label', cd ? `다래, ${cd}초 뒤에 다시 쓰다듬을 수 있음` : '다래 쓰다듬기, 손님들의 기다림을 달래 줍니다'); });
-  if (purrGain) purrGain.gain.setTargetAtTime(day.purrOn > 0 ? 0.6 : 0, ac.currentTime, 0.2);
+  if (purrGain) purrGain.gain.setTargetAtTime(day.purrOn > 0 ? 1.1 : 0, ac.currentTime, 0.2);
   const msg = ['', '로비에 온 손님을 눌러 고르세요.', '노란 테두리 방을 눌러 들이세요. 손님 옆 표식과 같은 층이면 숙박료가 40% 늘어요.', '손님이 부탁하면 말풍선이 떠요. 그 방을 누르면 집사가 갑니다.', '부탁을 다 들어주면 숙박료를 내고 나가요. 빗자루가 뜬 방을 눌러 청소하세요.'][coach];
   $('coach').hidden = !msg; put($('coach'), 'co', msg, e => { e.textContent = msg; if (msg) say(msg); });
 }
@@ -180,7 +203,9 @@ $('app').addEventListener('click', ev => {
   render(); events();
 });
 addEventListener('keydown', e => { if (e.key === 'Escape') { if (!$('modal').hidden) $('modal').querySelector('[data-a=resume],[data-a=close]')?.click(); else pause(); } });
-document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); ac?.suspend(); } else if (sound && !paused) ac.resume(); });
+// 전화나 다른 앱 때문에 소리가 끊겼으면 다음에 누를 때 되살립니다.
+addEventListener('pointerup', () => { if (sound && !paused && ac.state !== 'running') { ac.resume(); playback(true); } });
 motion(); window.__game = { get day() { return day; }, get save() { return save; }, render, events };
 const boot = d => { if (d?.save && !load()) { save = d.save; store(); } title(); requestAnimationFrame(frame); };
 window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot({});

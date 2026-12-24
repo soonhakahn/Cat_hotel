@@ -78,6 +78,7 @@ h1,h2,.num{font-family:Gasoek,NotoKR,sans-serif;font-weight:400;font-synthesis:n
 #coach{position:absolute;left:10px;right:10px;top:92px;z-index:7;background:var(--ink);color:#fff;border-radius:8px;padding:13px 16px;font-weight:700;pointer-events:none}
 .purring #bld{background:linear-gradient(#FFCB4A,#FFE9B0)}
 
+.ic.snd{position:relative}.ic.snd:not(.on)::after{content:"";position:absolute;left:9px;right:9px;top:20px;height:3px;background:#fff;box-shadow:0 0 0 1.5px var(--ink);transform:rotate(45deg)}
 /* 정산, 가게, 사진첩 */
 .sheet{position:absolute;inset:0;z-index:8;background:var(--paper);overflow-y:auto;padding:22px 16px calc(24px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:16px}
 .sheet h2{font-size:38px}
